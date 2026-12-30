@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Purple Racing</title>
+<meta name="description" content="Joc de curse 3D pentru telefon: conduci înclinând telefonul, cu numele tău pe plăcuță. Joacă singur sau cu prietenii, prin cod QR.">
+<meta name="theme-color" content="#17151d">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Purple Racing">
+<meta property="og:title" content="Purple Racing"><meta property="og:description" content="Scanează, scrie-ți numele pe plăcuță și conduci cu telefonul.">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-192.png">
+</head>
+<body data-view="home">
+<div id="app">
+  <canvas id="gl"></canvas>
+
+  <section class="panel" id="home">
+    <h1>Purple<br>Racing</h1>
+    <p class="lead">Înclini telefonul ca să virezi. Numele tău e pe plăcuță.</p>
+    <button class="big" data-go="solo">Joacă singur</button>
+    <button class="big alt" data-go="host">Cu prietenii: arată codul QR pe acest ecran</button>
+    <form id="codeform"><label for="code">Ai un cod de cameră?</label><div class="row"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button class="mid">Intră</button></div></form>
+  </section>
+
+  <section class="panel" id="garage">
+    <div class="scroll">
+      <label class="platein" for="name"><span class="eu" aria-hidden="true"><i></i>RO</span><input id="name" maxlength="10" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="NUMELE TĂU" aria-label="Numele tău, apare pe plăcuța mașinii"></label>
+      <div class="carsel"><button class="arr" data-car="-1" aria-label="Mașina anterioară">‹</button><div><strong id="carname"></strong><span id="carkind"></span></div><button class="arr" data-car="1" aria-label="Mașina următoare">›</button></div>
+      <div id="stats"></div>
+      <div id="colors" role="group" aria-label="Culoarea mașinii"></div>
+    </div>
+    <div class="foot"><button class="back" data-back>Înapoi</button><button class="big" id="garagego">Alege traseul</button></div>
+  </section>
+
+  <section class="panel" id="setup">
+    <div class="scroll">
+      <h2>Traseu</h2><div class="tiles" data-tiles="track"></div>
+      <h2>Mediu</h2><div class="tiles" data-tiles="env"></div>
+      <div class="opts" data-opts></div>
+    </div>
+    <div class="foot"><button class="back" data-back>Înapoi</button><button class="big" id="start">Start</button></div>
+  </section>
+
+  <section id="wait" class="panel">
+    <h2 id="waittitle">Ești în cameră</h2><p id="waittext" class="lead"></p><ul class="people" id="waitlist"></ul>
+    <div class="foot"><button class="back" data-back>Ieși</button><button class="mid" data-edit>Schimbă mașina</button><button class="big" id="leadstart">Start pentru toți</button></div>
+  </section>
+
+  <section id="host">
+    <div class="join"><h2>Scanează și intri în cursă</h2><canvas id="qr" width="600" height="600" role="img" aria-label="Cod QR pentru intrarea în cameră"></canvas><p class="codeline">Cod <b id="roomcode">····</b></p><p id="joinurl"></p></div>
+    <p id="hosthint">Aștept primul pilot. Mașinile apar aici pe măsură ce intră.</p>
+    <div class="hostbar"><div class="tiles mini" data-tiles="track"></div><div class="tiles mini" data-tiles="env"></div><div class="opts" data-opts></div><div class="foot"><button class="back" data-back>Închide camera</button><button class="big" id="hoststart">Start</button></div></div>
+  </section>
+
+  <section id="hud">
+    <div class="pos"><b id="hpos">1</b><span id="hof">/1</span><small id="hlap"></small></div>
+    <div class="clock"><span id="htime">0:00.00</span><small id="hbest"></small></div>
+    <canvas id="map" width="260" height="260"></canvas>
+    <button id="pausebtn" aria-label="Pauză și setări"><i></i><i></i></button>
+    <div class="dash"><div class="wheel"><i id="tiltdot"></i></div><div class="spd"><b id="hspeed">0</b> km/h</div><div class="nos"><i id="hnos"></i></div></div>
+    <div class="ctl left"><button class="steerb" id="bleft" aria-label="Stânga">‹</button><button class="steerb" id="bright" aria-label="Dreapta">›</button><button class="pedal brake" id="bbrake"><span>Frână</span></button></div>
+    <div class="ctl right"><button class="nitro" id="bnitro">Nitro</button><button class="pedal gas" id="bgas"><span>Accelerație</span></button></div>
+    <ol id="board"></ol>
+    <p id="tvcode"></p>
+  </section>
+  <div id="count" aria-live="assertive"></div>
+
+  <section class="over" id="pause"><div class="card">
+    <h2>Pauză</h2>
+    <div class="opts" id="settings"></div>
+    <div class="foot"><button class="back" id="quit">Ieși din cursă</button><button class="big" id="resume">Continuă</button></div>
+  </div></section>
+  <section class="over" id="results"><div class="card">
+    <h2 id="restitle"></h2><p id="resnote" class="lead"></p><ol id="reslist"></ol>
+    <div class="foot"><button class="back" id="reslobby">Garaj</button><button class="big" id="again">Din nou</button></div>
+  </div></section>
+  <div id="loading"><b>Se pregătește traseul</b><i><u id="bar"></u></i></div>
+  <div id="toast" role="status"></div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
