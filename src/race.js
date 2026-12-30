@@ -5,6 +5,7 @@ import { ENVS, buildWorld, rng, glowTexture } from './world.js';
 import { CARS, COLORS, buildCar, carById, preload } from './cars.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
+import { Pickups, KINDS } from './pickups.js';
 
 const BOT_NAMES = ['VLAD', 'IOANA', 'RADU', 'MIHAI', 'ELENA', 'ANDREI', 'TUDOR', 'DARIA', 'SORIN', 'BIANCA'];
 export const LEVELS = { usor: .84, mediu: .93, greu: 1.0 };
@@ -17,7 +18,7 @@ export class Race {
   constructor(o) { Object.assign(this, o); this.list = []; this.fin = new Map(); this.acc = 0; this.netT = 0; this.best = Infinity; this.lapStart = 0; this.lapSeen = 0; this.count = 9; this.camera = new THREE.PerspectiveCamera(62, 1, .2, 2200); this.camH = 0; this.shake = 0; this.shot = null; this.alive = true; }
   async load(renderer, progress = () => {}) {
     const def = TRACKS.find(t => t.id === this.track) || TRACKS[0], env = ENVS.find(e => e.id === this.env) || ENVS[0]; const t = this.t = buildTrack(def); this.def = def;
-    await preload([...new Set(this.entries.map(e => e.car))]); progress(.35); this.world = await buildWorld(renderer, t, env, this.seed, this.quality); progress(.8);
+    await preload([...new Set(this.entries.map(e => e.car))]); progress(.35); this.world = await buildWorld(renderer, t, env, this.seed, this.quality); this.items = new Pickups(t, this.seed, this.world.scene, env.night); progress(.8);
     let slot = 0; for (const e of this.entries) await this.add(e, slot++);
     this.me = this.list.find(c => c.kind === 'me'); if (this.me) this.camH = this.me.car.h; this.fx(); this.camera.far = 2200;
     this.follow(1, true); this.resize?.(); renderer.compile(this.world.scene, this.camera); progress(1);
@@ -58,10 +59,14 @@ export class Race {
     const S = c.snaps, p = c.car, T = now - 120; if (!S.length) return; while (S.length > 2 && S[1][0] <= T) S.shift(); const a = S[0], b = S[1] || a, span = b[0] - a[0], ox = p.x, oz = p.z; let x, z, h, vf, st, tot;
     if (span > 0 && T <= b[0]) { const f = clamp((T - a[0]) / span, 0, 1), l = i => a[i] + (b[i] - a[i]) * f; x = l(1); z = l(2); h = a[3] + angle(b[3] - a[3]) * f; vf = l(4); st = l(5); tot = l(6); }
     else { const e = clamp((T - b[0]) / 1000, 0, .3); x = b[1] + Math.sin(b[3]) * b[4] * e; z = b[2] + Math.cos(b[3]) * b[4] * e; h = b[3]; vf = b[4]; st = b[5]; tot = b[6]; }
-    const far = (x - ox) ** 2 + (z - oz) ** 2 > 400, q = far ? 1 : Math.min(1, dt * 22); p.x += (x - p.x) * q; p.z += (z - p.z) * q; p.h = angle(p.h + angle(h - p.h) * q); p.vf = vf; p.steer = st; p.vx = Math.sin(p.h) * vf; p.vz = Math.cos(p.h) * vf; const f = b[7]; p.brake = f & 1; p.boost = f & 2 ? 1 : 0; p.slip = f & 4 ? 5 : 0; p.off = !!(f & 8);
+    const far = (x - ox) ** 2 + (z - oz) ** 2 > 400, q = far ? 1 : Math.min(1, dt * 22); p.x += (x - p.x) * q; p.z += (z - p.z) * q; p.h = angle(p.h + angle(h - p.h) * q); p.vf = vf; p.steer = st; p.vx = Math.sin(p.h) * vf; p.vz = Math.cos(p.h) * vf; const f = b[7]; p.brake = f & 1; p.boost = f & 2 ? 1 : 0; p.slip = f & 4 ? 5 : 0; p.off = !!(f & 8); p.shield = f & 16 ? 2 : 0;
     if (far) p.idx = -1; this.t.locate(p.x, p.z, p.idx, out); p.idx = out.i; p.s = out.s; p.lat = out.lat; p.tx = out.tx; p.tz = out.tz; p.total = tot; p.lap = Math.floor(tot / this.t.L); this.t.surface(out.i, out.f, out.lat, sf); p.y = sf.y; p.slope = sf.slope; p.bank = sf.bank; p.hit = Math.max(0, p.hit - dt * 2);
   }
-  pack(p) { const r = (v, k) => Math.round(v * k) / k; return [r(p.x, 100), r(p.z, 100), r(p.h, 1000), r(p.vf, 10), r(p.steer, 50), r(p.total, 10), (p.brake > .2 ? 1 : 0) | (p.boost > .1 ? 2 : 0) | (p.slip > 3.2 ? 4 : 0) | (p.off ? 8 : 0)]; }
+  pack(p) { const r = (v, k) => Math.round(v * k) / k; return [r(p.x, 100), r(p.z, 100), r(p.h, 1000), r(p.vf, 10), r(p.steer, 50), r(p.total, 10), (p.brake > .2 ? 1 : 0) | (p.boost > .1 ? 2 : 0) | (p.slip > 3.2 ? 4 : 0) | (p.off ? 8 : 0) | (p.shield > 0 ? 16 : 0)]; }
+  take(c, e) { // remote cars only make it disappear here: their own phone applies the effect
+    const k = KINDS[e.kind], col = new THREE.Color(k.color).toArray(); for (let i = 0; i < 9; i++) this.puff(e.pos.x + (Math.random() - .5) * 1.4, e.pos.y + .5 + Math.random(), e.pos.z + (Math.random() - .5) * 1.4, col, .7, 2.4);
+    if (c.kind === 'remote') return; k.apply(c.car); if (c === this.me) { audio.pick(e.kind); navigator.vibrate?.(25); this.on('pick', { kind: e.kind, ...k }); }
+  }
 
   update(dt) {
     if (!this.world || !this.alive) return; const T = this.time = this.clock(), go = T >= 0, now = Date.now();
@@ -73,7 +78,7 @@ export class Race {
     const snow = this.now?.() ?? 0; for (const c of this.list) { if (c.kind === 'remote') this.remote(c, snow, dt); c.model.pose(c.car, dt); if (c.tag) { c.tag.position.set(c.car.x, c.car.y + c.model.tall + 1, c.car.z); const d = c.tag.position.distanceTo(this.camera.position); c.tag.visible = this.mode === 'tv' ? d < 400 : d < 90 && d > 7; } }
     if (go) for (const c of this.list) if (!c.done && c.kind !== 'remote') { if (c === this.me && c.car.lap > this.lapSeen) { const l = T - this.lapStart; this.lapStart = T; this.lapSeen = c.car.lap; if (c.car.lap <= this.laps) { this.best = Math.min(this.best, l); this.on('lap', { lap: c.car.lap, time: l, best: this.best }); } } if (c.car.lap >= this.laps) { c.done = true; c.time = T; this.fin.set(c.id, T); this.on('fin', { id: c.id, time: T, best: c === this.me ? this.best : 0, me: c === this.me }); } }
     if (go && this.send && now - this.netT > 62) { this.netT = now; const ts = Math.round(this.now()); if (this.me) this.send({ t: 's', ts, d: this.pack(this.me.car) }); else { const b = this.list.filter(c => c.kind === 'bot').map(c => [c.id, this.pack(c.car)]); if (b.length) this.send({ t: 's', ts, d: b }); } }
-    this.effects(dt); this.order(); if (this.mode === 'tv') this.tv(dt); else this.follow(dt); const f = this.mode === 'tv' ? this.target?.car : this.me.car; if (f) this.world.update(dt, _p.set(f.x, f.y, f.z), this.camera);
+    this.items.update(dt, go && this.list.filter(c => !c.done), (c, e) => this.take(c, e)); this.effects(dt); this.order(); if (this.mode === 'tv') this.tv(dt); else this.follow(dt); const f = this.mode === 'tv' ? this.target?.car : this.me.car; if (f) this.world.update(dt, _p.set(f.x, f.y, f.z), this.camera);
     if (this.me) { const c = this.me.car; audio.engine(go ? c.vf : input.gas * 14, c.gas || input.gas, c.boost, c.slip, c.off); } else if (this.target) { const c = this.target.car; audio.engine(c.vf, c.vf > 5 ? .7 : 0, c.boost, c.slip, c.off); }
   }
   order() { this.rank = [...this.list].sort((a, b) => (this.fin.get(a.id) ?? 1e12) - (this.fin.get(b.id) ?? 1e12) || b.car.total - a.car.total); }
@@ -96,5 +101,5 @@ export class Race {
     else { let x = 0, z = 0, w = 0, r = 10; for (const o of this.list) { const d = Math.hypot(o.car.x - c.x, o.car.z - c.z); if (d < 110) { const q = o === S.c ? 2 : 1; x += o.car.x * q; z += o.car.z * q; w += q; r = Math.max(r, d); } } look.set(x / w, c.y, z / w); pos.set(look.x - this.t.tx[c.idx] * r * .9 - 8, c.y + 26 + r * .75, look.z - this.t.tz[c.idx] * r * .9 - 8); e = S.new ? 1 : Math.min(1, dt * 2.2); }
     if (S.new) { cam.position.copy(pos); (this.lk ||= new THREE.Vector3()).copy(look); cam.fov = fov; } else { cam.position.lerp(pos, e); this.lk.lerp(look, S.kind === 'heli' ? e : Math.min(1, dt * 14)); cam.fov += (fov - cam.fov) * Math.min(1, dt * 5); } S.new = false; cam.lookAt(this.lk); cam.updateProjectionMatrix();
   }
-  dispose() { this.alive = false; audio.engine(0, 0, 0, 0, false, false); for (const c of this.list) this.dropModel(c); for (const o of [this.skid, this.smoke]) if (o) { o.g.dispose(); o.m.material.dispose(); } this.world?.dispose(); }
+  dispose() { this.alive = false; audio.engine(0, 0, 0, 0, false, false); for (const c of this.list) this.dropModel(c); for (const o of [this.skid, this.smoke]) if (o) { o.g.dispose(); o.m.material.dispose(); } this.items?.dispose(); this.world?.dispose(); }
 }

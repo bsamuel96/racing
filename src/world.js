@@ -123,7 +123,7 @@ export async function buildWorld(renderer, track, env, seed, quality) {
     for (let i = 0; i <= n; i++) {
       const j = at(i), p = pts[j], bk = track.bank[j], A = typeof a === 'function' ? a(j) : a, B = typeof b === 'function' ? b(j) : b;
       for (const [q, e] of [[A, 0], [B, 1]]) { pos.push(p.x - tz[j] * q[0], p.y - clamp(q[0], -lim, lim) * bk + q[1], p.z + tx[j] * q[0]); const t = uv(q, i * ds, e, pos.at(-3), pos.at(-1)); uvs.push(t[0], t[1]); if (opt.color) { const c = opt.color(j, e, pos.at(-3), pos.at(-1)); cols.push(c.r, c.g, c.b); } }
-      if (i < n && (!opt.when || opt.when(j))) idx.push(row, row + 2, row + 1, row + 1, row + 2, row + 3); row += 2;
+      if (i < n && (!opt.when || opt.when(j))) idx.push(row, row + 1, row + 2, row + 1, row + 3, row + 2); row += 2; // counter-clockwise seen from above, otherwise the road is culled
     }
     const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); if (opt.color) g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
   };
@@ -133,7 +133,7 @@ export async function buildWorld(renderer, track, env, seed, quality) {
   addMesh(ribbon([-half, 0], [half, 0], (q, s, e) => [e, s * vs]), keep(new THREE.MeshStandardMaterial({ map: roadMap, normalMap: nrm, normalScale: new THREE.Vector2(.7, .7), color: new THREE.Color(env.road).multiplyScalar(env.night ? .9 : 1.25), roughness: env.night ? .34 : .86, metalness: env.night ? .25 : 0 })));
   // curbs
   { const cp = [], cc = [], ci = []; const red = new THREE.Color('#c8211b'), white = new THREE.Color('#f2f2f2');
-    for (let i = 0; i < n; i++) if (Math.abs(k[i]) > .0075) for (const sd of [-1, 1]) { const b = cp.length / 3, c = (i >> 0) % 2 ? red : white; for (const [w, l, dy] of [[0, half - .05, .015], [0, half + .95, .05], [1, half - .05, .015], [1, half + .95, .05]]) { const j = at(i + w), p = pts[j], q = l * sd; cp.push(p.x - tz[j] * q, p.y - q * track.bank[j] + dy, p.z + tx[j] * q); cc.push(c.r, c.g, c.b); } sd > 0 ? ci.push(b, b + 2, b + 1, b + 1, b + 2, b + 3) : ci.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    for (let i = 0; i < n; i++) if (Math.abs(k[i]) > .0075) for (const sd of [-1, 1]) { const b = cp.length / 3, c = (i >> 0) % 2 ? red : white; for (const [w, l, dy] of [[0, half - .05, .015], [0, half + .95, .05], [1, half - .05, .015], [1, half + .95, .05]]) { const j = at(i + w), p = pts[j], q = l * sd; cp.push(p.x - tz[j] * q, p.y - q * track.bank[j] + dy, p.z + tx[j] * q); cc.push(c.r, c.g, c.b); } sd < 0 ? ci.push(b, b + 2, b + 1, b + 1, b + 2, b + 3) : ci.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
     const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); g.setIndex(ci); g.computeVertexNormals(); addMesh(g, keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 }))); }
 
   // ---- ground
@@ -177,7 +177,7 @@ export async function buildWorld(renderer, track, env, seed, quality) {
   // start area
   const i0 = 0, a0 = Math.atan2(tx[i0], tz[i0]);
   { const p = P.overheadRoundColored, s = (2 * lim + 1) / Math.max(p.w, p.d), along = p.w >= p.d ? 0 : Math.PI / 2; list.push({ p, x: pts[0].x, z: pts[0].z, y: pts[0].y - .1, ry: a0 + along, s, sy: Math.min(1, 7.5 / (p.h * s)), dry: 1 });
-    for (const sd of [-1, 1]) for (let q = 0; q < 4; q++) { const i = at(-6 - q * 9), [x, z] = side(i, sd * (lim + 9)); if (!free(x, z, 1)) continue; const g = P.grandStandCovered; list.push({ p: g, x, z, y: pts[i].y - .5, ry: faceIn(i, sd), s: 15 / g.w, dry: 1 }); rad.push([x, z, 9]); }
+    for (const sd of [-1, 1]) for (let q = 0; q < 4; q++) { const i = at(-6 - q * 9), [x, z] = side(i, sd * (lim + 9)); if (!free(x, z, 1)) continue; const g = P.grandStandCovered; list.push({ p: g, x, z, y: pts[i].y - .5, ry: faceIn(i, sd) + Math.PI, s: 15 / g.w, sy: .5, dry: 1 }); rad.push([x, z, 9]); }
     for (let q = -3; q < 9; q++) for (const sd of [-1, 1]) { const i = at(q * 7), [x, z] = side(i, sd * (lim + 1.4)); list.push({ p: P.flag, x, z, y: pts[i].y - .3, ry: a0, s: 1, tint: [[.48, .18, 1], [1, .2, .15], [1, .8, .1], [.1, .6, 1]][(q + 3) % 4], dry: 1 }); } }
   for (let q = 0; q < 7; q++) { const i = at((q + .6) / 7 * n | 0), sd = k[i] > 0 ? -1 : 1, [x, z] = side(i, sd * (lim + 5)); if (free(x, z, -1.5)) { inch('billboard', x, z, 7, faceIn(i, sd), { dry: 1, y: pts[i].y - .6 }); rad.push([x, z, 5]); } }
   if (env.id === 'oras') {

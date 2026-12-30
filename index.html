@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Purple Racing</title>
-<meta name="description" content="Joc de curse 3D pentru telefon: conduci înclinând telefonul, cu numele tău pe plăcuță. Joacă singur sau cu prietenii, prin cod QR.">
+<meta name="description" content="Joc de curse 3D pentru telefon: conduci cu volanul, cu săgeți sau înclinând telefonul, cu numele tău pe plăcuță. Joacă singur sau cu prietenii, prin cod QR.">
 <meta name="theme-color" content="#17151d">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Purple Racing">
 <meta property="og:title" content="Purple Racing"><meta property="og:description" content="Scanează, scrie-ți numele pe plăcuță și conduci cu telefonul.">
@@ -16,10 +16,11 @@
 
   <section class="panel" id="home">
     <h1>Purple<br>Racing</h1>
-    <p class="lead">Înclini telefonul ca să virezi. Numele tău e pe plăcuță.</p>
+    <p class="lead">Conduci cu volanul, cu săgeți sau înclinând telefonul. Numele tău e pe plăcuță.</p>
     <button class="big" data-go="solo">Joacă singur</button>
     <button class="big alt" data-go="host">Cu prietenii: arată codul QR pe acest ecran</button>
     <form id="codeform"><label for="code">Ai un cod de cameră?</label><div class="row"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button class="mid">Intră</button></div></form>
+    <p class="credits">Vortex GT: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" target="_blank" rel="noopener">Car Concept</a> de Eric Chadwick, Darmstadt Graphics Group (<a href="https://creativecommons.org/licenses/by/4.0/deed.ro" target="_blank" rel="noopener">CC BY 4.0</a>), modificat. Celelalte mașini: Kenney.</p>
   </section>
 
   <section class="panel" id="garage">
@@ -28,6 +29,7 @@
       <div class="carsel"><button class="arr" data-car="-1" aria-label="Mașina anterioară">‹</button><div><strong id="carname"></strong><span id="carkind"></span></div><button class="arr" data-car="1" aria-label="Mașina următoare">›</button></div>
       <div id="stats"></div>
       <div id="colors" role="group" aria-label="Culoarea mașinii"></div>
+      <div id="steerpick" role="group" aria-label="Cum virezi"></div>
     </div>
     <div class="foot"><button class="back" data-back>Înapoi</button><button class="big" id="garagego">Alege traseul</button></div>
   </section>
@@ -57,9 +59,10 @@
     <div class="clock"><span id="htime">0:00.00</span><small id="hbest"></small></div>
     <canvas id="map" width="260" height="260"></canvas>
     <button id="pausebtn" aria-label="Pauză și setări"><i></i><i></i></button>
-    <div class="dash"><div class="wheel"><i id="tiltdot"></i></div><div class="spd"><b id="hspeed">0</b> km/h</div><div class="nos"><i id="hnos"></i></div></div>
-    <div class="ctl left"><button class="steerb" id="bleft" aria-label="Stânga">‹</button><button class="steerb" id="bright" aria-label="Dreapta">›</button><button class="pedal brake" id="bbrake"><span>Frână</span></button></div>
+    <div class="dash"><div class="wheel"><i id="tiltdot"></i></div><div class="spd"><b id="hspeed">0</b> km/h</div><div class="nos"><i id="hnos"></i></div><div class="ups" id="ups" role="img"></div></div>
+    <div class="ctl left"><div class="swheel" id="swheel" role="img" aria-label="Volan"><svg id="rim" viewBox="-100 -100 200 200" aria-hidden="true"><circle class="edge" r="84"/><circle class="ring" r="84"/><path class="spoke" d="M-72 -4H72M0 6V72"/><circle class="hub" r="27"/><path class="mark" d="M-9 -83.5A84 84 0 0 1 9 -83.5"/></svg></div><button class="steerb" id="bleft" aria-label="Stânga">‹</button><button class="steerb" id="bright" aria-label="Dreapta">›</button><button class="pedal brake" id="bbrake"><span>Frână</span></button></div>
     <div class="ctl right"><button class="nitro" id="bnitro">Nitro</button><button class="pedal gas" id="bgas"><span>Accelerație</span></button></div>
+    <div id="picked" role="status"></div>
     <ol id="board"></ol>
     <p id="tvcode"></p>
   </section>

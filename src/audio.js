@@ -11,6 +11,7 @@ let ac = null, out, eng, noise; export const audio = {
   beep(f, d = .16, v = .22, type = 'square') { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(out); o.start(t); o.stop(t + d); },
   hit(p) { if (!ac) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime; s.buffer = noise; f.type = 'lowpass'; f.frequency.value = 260 + p * 900; g.gain.setValueAtTime(.15 + p * .6, t); g.gain.exponentialRampToValueAtTime(.001, t + .28); s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + .3); },
   win() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.beep(f, .35, .18, 'triangle'), i * 130)); },
+  pick(kind) { ({ nitro: [520, 780, 1040], turbo: [440, 880, 1320, 1760], up: [784, 1175], scut: [392, 523, 659] })[kind].forEach((f, i) => setTimeout(() => this.beep(f, .16, .16, 'triangle'), i * 55)); },
   click() { this.beep(620, .05, .06, 'triangle'); },
 };
 function build() {
